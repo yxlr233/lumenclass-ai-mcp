@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "lumenclass-ai": {
+      "command": "node",
+      "args": ["dist/mcp-stdio.mjs"],
+      "env": {
+        "LUMEN_MCP_URL": "http://localhost:8787/mcp/agent",
+        "LUMEN_MCP_TOKEN": "replace-with-your-local-MCP_TOKEN"
+      }
+    }
+  }
+}
