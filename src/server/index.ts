@@ -1,0 +1,40 @@
+import path from 'node:path'
+import dotenv from 'dotenv'
+import { createLumenRuntime } from './app'
+import { loadConfig } from './config'
+
+dotenv.config({ path: path.resolve(process.cwd(), '.env'), quiet: true })
+
+async function main(): Promise<void> {
+  const config = loadConfig(process.env)
+  const runtime = createLumenRuntime(config)
+  await new Promise<void>((resolve, reject) => {
+    runtime.server.once('error', reject)
+    runtime.server.listen(config.port, () => resolve())
+  })
+  const base = `http://localhost:${config.port}`
+  console.log('')
+  console.log('  ◆ LumenClass · AI × MCP 实时授课系统')
+  console.log(`  ├─ 后端服务     ${base}`)
+  console.log(config.isProductionAssets ? `  ├─ 课堂首页     ${base}/` : `  ├─ 前端开发     ${config.webOrigin}/`)
+  console.log(`  ├─ 讲师工作台   ${base}/teach`)
+  console.log(`  ├─ MCP 端点     ${config.publicUrl}/mcp  （Streamable HTTP）`)
+  console.log(`  ├─ MCP 工具     ${runtime.registry ? '12 个' : ''} 已就绪`)
+  console.log(`  ├─ AI 助教      ${runtime.settingsStore.mode === 'model' ? `${runtime.settingsStore.get().providerName} / ${runtime.settingsStore.get().model}` : '本地导学模式（未配置 AI_API_KEY）'}`)
+  console.log(`  └─ 课堂码       ${config.roomId}`)
+  if (config.generatedSecrets.length)
+    console.log(`  ⚠ 未在 .env 中设置 ${config.generatedSecrets.join(' / ')}，已自动生成并保存到 .data/runtime-secrets.json`)
+  console.log('')
+
+  const shutdown = async () => {
+    await runtime.close()
+    process.exit(0)
+  }
+  process.once('SIGINT', () => { void shutdown() })
+  process.once('SIGTERM', () => { void shutdown() })
+}
+
+main().catch((error) => {
+  console.error('[lumen] Failed to start:', error)
+  process.exit(1)
+})

@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/noto-sans-sc@6.0.2'
+  - '@fontsource-variable/noto-serif-sc@6.0.2'
+allowBuilds:
+  esbuild: true
