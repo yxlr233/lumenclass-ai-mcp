@@ -1057,3 +1057,210 @@ body {
   color: rgba(246, 241, 231, 0.42);
   white-space: nowrap;
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   AI 现场生成课堂 · generative deck visual language (gen-*)
+   ────────────────────────────────────────────────────────────────────────── */
+
+.slidev-layout .lc-cover-grid > h1.gen-cover-title {
+  grid-area: title;
+  white-space: normal;
+  font-size: 54px;
+  line-height: 1.12;
+  max-height: 128px;
+  overflow: hidden;
+}
+
+.lc-cover-grid > .gen-cover-art {
+  grid-area: art;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+
+.gen-orbit {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 178, 36, 0.28);
+}
+
+.gen-orbit--a {
+  width: 280px;
+  height: 280px;
+  top: 48px;
+  left: 20px;
+  border-style: dashed;
+  animation: gen-spin 28s linear infinite;
+}
+
+.gen-orbit--b {
+  width: 210px;
+  height: 210px;
+  top: 83px;
+  left: 55px;
+  border-color: rgba(246, 241, 231, 0.14);
+}
+
+.gen-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 166px;
+  height: 166px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  color: var(--lc-ink);
+  background: radial-gradient(circle at 32% 28%, #ffe09d, #ffb224 52%, #e98b1a);
+  box-shadow: 0 0 0 12px rgba(255, 178, 36, 0.12), 0 26px 60px -18px rgba(0, 0, 0, 0.6);
+}
+
+.gen-core small {
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  opacity: 0.62;
+}
+
+.gen-core strong {
+  font-family: var(--lc-serif);
+  font-size: 35px;
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.gen-core em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  opacity: 0.68;
+}
+
+.gen-chip {
+  position: absolute;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #17342b;
+  border: 1px solid rgba(246, 241, 231, 0.16);
+  color: rgba(246, 241, 231, 0.82);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.55);
+}
+
+.gen-chip--1 { top: 40px; left: 18px; color: var(--lc-amber); transform: rotate(-6deg); }
+.gen-chip--2 { top: 108px; right: 6px; color: #8edcc8; transform: rotate(5deg); }
+.gen-chip--3 { bottom: 80px; left: 8px; color: #ffa58f; transform: rotate(4deg); }
+.gen-chip--4 { bottom: 26px; right: 24px; color: #a8c8ff; transform: rotate(-5deg); }
+
+.slidev-layout .lc-page .gen-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 11px;
+  padding: 10px 15px;
+  border-radius: 14px;
+  background: var(--lc-ink);
+  color: var(--lc-cream);
+  box-shadow: 0 16px 32px -24px rgba(18, 37, 30, 0.5);
+}
+
+.gen-formula small {
+  font-family: var(--lc-latin);
+  font-size: 7.5px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  color: var(--lc-amber);
+}
+
+.gen-formula strong {
+  font-family: var(--lc-serif);
+  font-size: 21px;
+  font-weight: 520;
+  line-height: 1.4;
+  letter-spacing: 0.005em;
+}
+
+.gen-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 11px;
+  margin-top: 13px;
+}
+
+.gen-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 15px 15px;
+  border-radius: 17px;
+  background: rgba(255, 252, 246, 0.82);
+  border: 1px solid var(--lc-rule-soft);
+  min-height: 92px;
+}
+
+.gen-card > span {
+  font-family: var(--lc-serif);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lc-coral-text);
+}
+
+.gen-card > b {
+  font-family: var(--lc-sans);
+  font-size: 12px;
+  font-weight: 540;
+  line-height: 1.65;
+  color: var(--lc-ink);
+}
+
+.gen-cards--map .gen-card {
+  background: #fff7e8;
+  border-color: rgba(164, 95, 0, 0.14);
+}
+
+.gen-cards--map .gen-card > span { color: var(--lc-amber-text); }
+
+.gen-cards--closing .gen-card {
+  background: #e9f5f1;
+  border-color: rgba(47, 184, 155, 0.18);
+}
+
+.gen-cards--closing .gen-card > span { color: #0e6b5b; }
+
+.gen-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 11px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: var(--lc-ink);
+  color: rgba(246, 241, 231, 0.78);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.gen-note > span {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 178, 36, 0.15);
+  color: var(--lc-amber);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+@keyframes gen-spin {
+  to { transform: rotate(360deg); }
+}

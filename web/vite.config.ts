@@ -17,6 +17,7 @@ export default defineConfig({
       '/mcp': { target: backend, changeOrigin: true },
       '/ws': { target: backend.replace(/^http/, 'ws'), ws: true },
       '/deck': { target: deck, ws: true },
+      '/generated': { target: backend, changeOrigin: true },
     },
   },
   build: {

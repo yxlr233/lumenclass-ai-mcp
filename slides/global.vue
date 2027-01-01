@@ -239,6 +239,10 @@ function installAudienceKeyGuard(): void {
 
 onMounted(() => {
   const params = new URLSearchParams(window.location.search)
+  // AI-generated lecture decks are driven by their own page URL (hash routing)
+  // and do not join the legacy live-classroom bridge.
+  if (params.get('standalone') === '1')
+    return
   room = params.get('room')?.trim() || 'lumen-101'
   deckRole = params.get('deckRole') === 'host' ? 'host' : 'audience'
   hostKey = params.get('key') ?? ''

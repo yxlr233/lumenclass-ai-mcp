@@ -7,4 +7,5 @@ test-results/
 .vite/
 *.log
 slides/.slidev/
+slides/generated-*.md
 .DS_Store

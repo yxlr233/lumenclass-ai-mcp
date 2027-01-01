@@ -4,6 +4,7 @@ import path from 'node:path'
 import express, { type ErrorRequestHandler, type NextFunction, type Request, type Response } from 'express'
 import type { IntegrationInfo, QuestionStatus } from '../../shared/types'
 import { AiOrchestrator, type SseEvent } from './ai'
+import { AiLectureService, type LectureEvent } from './ai-lecture'
 import { AiSettingsStore, type AiSettingsUpdate } from './ai-settings'
 import { ClassroomService } from './classroom'
 import { secretsMatch, type AppConfig } from './config'
@@ -25,6 +26,7 @@ export interface LumenRuntime {
   registry: McpRegistry
   settingsStore: AiSettingsStore
   orchestrator: AiOrchestrator
+  aiLectures: AiLectureService
   close: () => Promise<void>
 }
 
@@ -60,6 +62,7 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
   const service = new ClassroomService({ roomId: config.roomId, dataDir: config.dataDir, persist: true })
   const registry = new McpRegistry()
   const settingsStore = new AiSettingsStore(config)
+  const aiLectures = new AiLectureService(config, settingsStore)
   const app = express()
   app.disable('x-powered-by')
   const server = createServer(app)
@@ -90,6 +93,57 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
 
   app.get('/api/public/overview', (_req, res) => {
     res.json(hub.getOverview())
+  })
+
+  // ── AI-only classroom: generate slides and teach automatically ──────────
+
+  app.get('/api/ai/lectures', (_req, res) => {
+    res.json({ lectures: aiLectures.list() })
+  })
+
+  app.post('/api/ai/lectures', async (req, res) => {
+    const body = req.body as { topic?: unknown; audience?: unknown; level?: unknown }
+    if (typeof body.topic !== 'string' || !body.topic.trim())
+      throw new AppError('请先输入想学的主题')
+    const topic = body.topic.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (topic.length < 2 || topic.length > 40)
+      throw new AppError('主题请控制在 2–40 个字之间')
+    const audience = typeof body.audience === 'string' && body.audience.trim() ? body.audience.trim().slice(0, 40) : '对这个世界保持好奇的学习者'
+    const level = typeof body.level === 'string' && body.level.trim() ? body.level.trim().slice(0, 30) : '零基础入门'
+    const lecture = await aiLectures.create({ topic, audience, level })
+    res.status(201).json({ ok: true, lecture })
+  })
+
+  app.get('/api/ai/lectures/:id', (req, res) => {
+    res.json({ lecture: aiLectures.get(req.params.id) })
+  })
+
+  app.post('/api/ai/lectures/:id/play', (req, res) => {
+    res.json({ ok: true, lecture: aiLectures.play(req.params.id) })
+  })
+
+  app.get('/api/ai/lectures/:id/events', (req, res) => {
+    const lecture = aiLectures.get(req.params.id)
+    res.status(200)
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-cache, no-transform')
+    res.setHeader('Connection', 'keep-alive')
+    res.setHeader('X-Accel-Buffering', 'no')
+    res.flushHeaders()
+    const send = (payload: LectureEvent) => {
+      if (!res.writableEnded && !res.destroyed)
+        res.write(`data: ${JSON.stringify(payload)}\n\n`)
+    }
+    send({ type: 'state', state: lecture })
+    const unsubscribe = aiLectures.subscribe(req.params.id, send)
+    const ping = setInterval(() => {
+      if (!res.writableEnded && !res.destroyed)
+        res.write(': ping\n\n')
+    }, 15_000)
+    req.on('close', () => {
+      clearInterval(ping)
+      unsubscribe()
+    })
   })
 
   // ── MCP Streamable HTTP (stateless, JSON responses) ────────────────────
@@ -270,6 +324,11 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
     })
   }
 
+  const generatedDecks = path.join(config.rootDir, 'dist', 'generated')
+  // The directory is created on the first generation, after startup. Register
+  // the static middleware unconditionally so newly built decks are servable.
+  app.use('/generated', express.static(generatedDecks))
+
   if (existsSync(webIndex)) {
     app.use(express.static(config.builtWebDir, { index: false }))
     app.use((req, res, next) => {
@@ -314,6 +373,7 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
       return
     closed = true
     hub.close()
+    aiLectures.close()
     await new Promise<void>((resolve) => {
       if (!server.listening) {
         resolve()
@@ -324,5 +384,5 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
     })
   }
 
-  return { config, app, server, service, hub, course, registry, settingsStore, orchestrator, close }
+  return { config, app, server, service, hub, course, registry, settingsStore, orchestrator, aiLectures, close }
 }
