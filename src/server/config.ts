@@ -10,6 +10,7 @@ export interface AiDefaults {
   ttsEnabled: boolean
   ttsBaseUrl: string
   ttsVoice: 'stella' | 'tide'
+  requireModel: boolean
 }
 
 export interface AppConfig {
@@ -107,6 +108,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ttsEnabled: booleanValue(envValue(env, 'AI_TTS_ENABLED'), Boolean(envValue(env, 'AI_API_KEY'))),
       ttsBaseUrl: envValue(env, 'AI_TTS_BASE_URL', envValue(env, 'AI_BASE_URL', 'https://api.deepseek.com/v1')).replace(/\/+$/, ''),
       ttsVoice: envValue(env, 'AI_TTS_VOICE', 'stella') === 'tide' ? 'tide' : 'stella',
+      requireModel: booleanValue(envValue(env, 'AI_REQUIRE_MODEL'), false),
     },
   }
 }

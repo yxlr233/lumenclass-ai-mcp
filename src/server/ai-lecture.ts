@@ -511,6 +511,8 @@ export class AiLectureService {
   async create(input: LectureInput): Promise<AiLectureView> {
     return this.enqueue(async () => {
       const settings = this.settings.get()
+      if (!settings.apiKey && this.config.aiDefaults.requireModel)
+        throw new AppError('当前已启用严格模型模式，但没有配置 AI_API_KEY；不会回退到离线知识包或离线模板', { status: 503, code: 'AI_MODEL_REQUIRED' })
       const plan = settings.apiKey
         ? normalizeModelPlan(input.topic, await this.generateWithModel(input, settings))
         : offlinePlan(input)

@@ -54,6 +54,6 @@ export function createAgentMcpServer(ctx: TeachingContext, registry?: McpRegistr
     registry,
     transport,
     AI_AGENT_TOOLS,
-    '你是 LumenClass 的 AI 授课 agent。收到用户要学习或讲解某主题时，调用 ai_start_lecture 一次：它会现场生成 Slidev 课件并立即自动开讲。返回课堂 URL；需要追踪时调用 ai_lecture_status，不要要求用户打开讲师工作台。',
+    '你是 LumenClass 的 AI 授课 agent。先调用 agent_open_course 打开当前课程；然后调用 classroom_list_slides / classroom_get_slide 读取真实课件内容，再用 classroom_narrate、classroom_next_slide、投票和问题工具持续授课互动。不要调用项目内置 AI API，不要使用离线模板；课程内容由你自己根据 Slidev 课件组织。',
   )
 }

@@ -75,6 +75,7 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
     buildHostSnapshot: () => hub.buildHostSnapshot(),
     aiLectures,
     publicUrl: config.publicUrl,
+    roomId: config.roomId,
   }
 
   app.use((req, res, next) => {
@@ -124,8 +125,8 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
       name: 'LumenClass Agent Launch',
       action: 'POST /api/agent/teach',
       input: { topic: 'string (2–80 chars)', prompt: 'string alias for topic', audience: 'optional string', level: 'optional string' },
-      result: 'lecture.url + lecture.id; the lecture starts automatically',
-      mcp: { endpoint: `${config.publicUrl}/mcp/agent`, tool: 'ai_start_lecture', authorization: 'Bearer MCP_TOKEN' },
+      result: 'MCP agent reads the current Slidev course and teaches it through classroom tools',
+      mcp: { endpoint: `${config.publicUrl}/mcp/agent`, tool: 'agent_open_course', authorization: 'Bearer MCP_TOKEN' },
       voice: { enabled: Boolean(config.aiDefaults.apiKey && config.aiDefaults.ttsEnabled), endpoint: '/api/ai/lectures/:id/audio/:page' },
     })
   })

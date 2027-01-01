@@ -38,7 +38,7 @@ curl -X POST http://localhost:8787/api/agent/teach \
 
 返回值包含 `lecture.id`、课堂 `url` 和 SSE `events` 地址；课件生成完成后服务端已经自动开始授课。
 
-如果 agent 使用 MCP，把 `http://localhost:8787/mcp/agent` 配成 Streamable HTTP，并携带 `MCP_TOKEN`，直接调用 **`ai_start_lecture`** 即可；随后可用 `ai_lecture_status` 查看进度、`ai_replay_lecture` 重播。旧的 `/mcp` 仍保留给兼容课堂工具的客户端。
+如果 agent 使用 MCP，把 `http://localhost:8787/mcp/agent` 配成 Streamable HTTP，并携带 `MCP_TOKEN`，先调用 **`agent_open_course`**，再由 agent 使用 `classroom_get_slide`、`classroom_narrate`、`classroom_next_slide` 等工具持续讲课互动。这个流程不调用项目 AI API，也不使用离线模板；旧的 `/mcp` 仍保留给兼容课堂工具的客户端。
 
 通用 MCP 配置示例：
 

@@ -13,6 +13,7 @@ export interface TeachingContext {
   buildHostSnapshot?: () => ReturnType<ClassroomService['getSnapshot']>
   aiLectures?: AiLectureService
   publicUrl?: string
+  roomId?: string
 }
 
 export interface ToolResult {
@@ -338,8 +339,32 @@ const tools: TeachingTool[] = [
 
 // Keep the legacy classroom tool registry stable for existing MCP clients and
 // tests. Agent-first launch tools live on the dedicated /mcp/agent endpoint.
-export const AI_AGENT_TOOLS: readonly TeachingTool[] = tools.slice(0, 3)
 export const TEACHING_TOOLS: readonly TeachingTool[] = tools.slice(3)
+
+const agentOpenCourseTool = defineTool({
+  name: 'agent_open_course',
+  title: '打开课程并交给 Agent 授课',
+  description: '不调用项目内置 AI API，也不使用离线模板。重置并打开当前 Slidev 课程，把课程目录和课堂地址交给外部 MCP agent；之后由 agent 自己读取幻灯片、组织讲解、翻页和互动。',
+  input: empty,
+  handler: (_args, ctx) => {
+    ctx.service.reset('mcp-agent')
+    const base = ctx.publicUrl ?? ''
+    const room = ctx.roomId ?? ctx.service.roomId
+    return {
+      ok: true,
+      message: '课程已打开。请继续调用 classroom_list_slides / classroom_get_slide，然后用 classroom_narrate、classroom_next_slide 与学员互动；本流程不使用项目 AI API。',
+      data: {
+        course: ctx.course.getInfo(),
+        outline: ctx.course.getOutline(),
+        roomId: room,
+        deckUrl: `${base}/deck/?room=${encodeURIComponent(room)}`,
+        classroomUrl: `${base}/live?room=${encodeURIComponent(room)}`,
+      },
+    }
+  },
+})
+
+export const AI_AGENT_TOOLS: readonly TeachingTool[] = [agentOpenCourseTool, ...TEACHING_TOOLS]
 
 export function getTeachingToolInfos(): TeachingToolInfo[] {
   return TEACHING_TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description }))
