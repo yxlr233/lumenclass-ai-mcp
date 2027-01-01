@@ -40,6 +40,14 @@ curl -X POST http://localhost:8787/api/agent/teach \
 
 如果 agent 使用 MCP，把 `http://localhost:8787/mcp/agent` 配成 Streamable HTTP，并携带 `MCP_TOKEN`，先调用 **`agent_open_course`**，再由 agent 使用 `classroom_get_slide`、`classroom_narrate`、`classroom_next_slide` 等工具持续讲课互动。这个流程不调用项目 AI API，也不使用离线模板；旧的 `/mcp` 仍保留给兼容课堂工具的客户端。
 
+需要保持 MCP 会话常驻时，可以运行：
+
+```bash
+pnpm agent:daemon
+```
+
+它会自动连接 `/mcp/agent`、打开当前课程、每隔几秒读取课堂状态，并在连接断开后重连。它本身不冒充模型、不生成讲稿；讲解内容仍由连接到这个 MCP 会话的 DeepSeek agent/TUI 负责，因此不会调用项目内置 `AI_API_KEY`，也不会使用离线课件模板。
+
 通用 MCP 配置示例：
 
 ```json
