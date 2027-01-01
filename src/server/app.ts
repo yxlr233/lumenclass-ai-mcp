@@ -12,7 +12,7 @@ import { CourseRepository } from './course'
 import { POLLS } from './course-data'
 import { AppError } from './errors'
 import { ClassroomHub } from './hub'
-import { createMcpMethodNotAllowedHandler, createMcpPostHandler } from './mcp-http'
+import { createAgentMcpPostHandler, createMcpMethodNotAllowedHandler, createMcpPostHandler } from './mcp-http'
 import { McpRegistry } from './mcp-registry'
 import { getTeachingToolInfos, type TeachingContext } from './tools'
 
@@ -73,6 +73,8 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
     course,
     getPresence: () => hub.getPresence(),
     buildHostSnapshot: () => hub.buildHostSnapshot(),
+    aiLectures,
+    publicUrl: config.publicUrl,
   }
 
   app.use((req, res, next) => {
@@ -114,12 +116,51 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
     res.status(201).json({ ok: true, lecture })
   })
 
+  // Agent handoff: a single tool/HTTP call is enough to create the deck and
+  // start AI teaching. Accept both `topic` and natural-agent `prompt` so a
+  // DeepSeek agent can forward its user's sentence without reshaping it.
+  app.get('/api/agent/capabilities', (_req, res) => {
+    res.json({
+      name: 'LumenClass Agent Launch',
+      action: 'POST /api/agent/teach',
+      input: { topic: 'string (2–80 chars)', prompt: 'string alias for topic', audience: 'optional string', level: 'optional string' },
+      result: 'lecture.url + lecture.id; the lecture starts automatically',
+      mcp: { endpoint: `${config.publicUrl}/mcp/agent`, tool: 'ai_start_lecture', authorization: 'Bearer MCP_TOKEN' },
+      voice: { enabled: Boolean(config.aiDefaults.apiKey && config.aiDefaults.ttsEnabled), endpoint: '/api/ai/lectures/:id/audio/:page' },
+    })
+  })
+
+  app.post('/api/agent/teach', async (req, res) => {
+    const body = req.body as { topic?: unknown; prompt?: unknown; audience?: unknown; level?: unknown }
+    const raw = typeof body.topic === 'string' ? body.topic : typeof body.prompt === 'string' ? body.prompt : ''
+    const topic = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (topic.length < 2 || topic.length > 80)
+      throw new AppError('请在 topic 或 prompt 中提供 2–80 个字的开讲主题')
+    const audience = typeof body.audience === 'string' && body.audience.trim() ? body.audience.trim().slice(0, 40) : '对这个世界保持好奇的学习者'
+    const level = typeof body.level === 'string' && body.level.trim() ? body.level.trim().slice(0, 30) : '零基础入门'
+    const lecture = await aiLectures.create({ topic: topic.slice(0, 40), audience, level })
+    res.status(201).json({
+      ok: true,
+      message: '课件已生成，AI 已自动开讲。',
+      url: `${config.publicUrl}/lecture/${encodeURIComponent(lecture.id)}`,
+      events: `${config.publicUrl}/api/ai/lectures/${encodeURIComponent(lecture.id)}/events`,
+      lecture,
+    })
+  })
+
   app.get('/api/ai/lectures/:id', (req, res) => {
     res.json({ lecture: aiLectures.get(req.params.id) })
   })
 
   app.post('/api/ai/lectures/:id/play', (req, res) => {
     res.json({ ok: true, lecture: aiLectures.play(req.params.id) })
+  })
+
+  app.get('/api/ai/lectures/:id/audio/:page', async (req, res) => {
+    const page = Number.parseInt(req.params.page, 10)
+    const audio = await aiLectures.synthesize(req.params.id, page)
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+    res.type('audio/wav').send(audio)
   })
 
   app.get('/api/ai/lectures/:id/events', (req, res) => {
@@ -149,8 +190,10 @@ export function createLumenRuntime(config: AppConfig): LumenRuntime {
   // ── MCP Streamable HTTP (stateless, JSON responses) ────────────────────
 
   const mcpPost = createMcpPostHandler(toolContext, registry, config)
+  const agentMcpPost = createAgentMcpPostHandler(toolContext, registry, config)
   const mcpMethodNotAllowed = createMcpMethodNotAllowedHandler(config)
   app.post('/mcp', noStore, (req, res) => { void mcpPost(req, res) })
+  app.post('/mcp/agent', noStore, (req, res) => { void agentMcpPost(req, res) })
   app.get('/mcp', noStore, mcpMethodNotAllowed)
   app.delete('/mcp', noStore, mcpMethodNotAllowed)
 

@@ -20,6 +20,39 @@ pnpm start
 4. 进入 `/lecture/:id` 观看 AI 自动讲解；讲完后可以「重新讲一遍」，也可以换主题再开一堂。
 5. 每个 `/lecture/:id` 都是独立链接，可以直接分享。
 
+### 甩给 agent 就马上开讲
+
+不需要先打开网页。任何能发 HTTP 或 MCP 调用的 agent（包括 DeepSeek-TUI）都可以把一句话交给 LumenClass：
+
+```bash
+pnpm agent "给零基础讲一堂概率论入门"
+```
+
+或者直接调用：
+
+```bash
+curl -X POST http://localhost:8787/api/agent/teach \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"给零基础讲一堂概率论入门"}'
+```
+
+返回值包含 `lecture.id`、课堂 `url` 和 SSE `events` 地址；课件生成完成后服务端已经自动开始授课。
+
+如果 agent 使用 MCP，把 `http://localhost:8787/mcp/agent` 配成 Streamable HTTP，并携带 `MCP_TOKEN`，直接调用 **`ai_start_lecture`** 即可；随后可用 `ai_lecture_status` 查看进度、`ai_replay_lecture` 重播。旧的 `/mcp` 仍保留给兼容课堂工具的客户端。
+
+通用 MCP 配置示例：
+
+```json
+{
+  "mcpServers": {
+    "lumenclass-ai": {
+      "url": "http://localhost:8787/mcp/agent",
+      "headers": { "Authorization": "Bearer <MCP_TOKEN>" }
+    }
+  }
+}
+```
+
 开发模式：
 
 ```bash
@@ -59,6 +92,9 @@ AI_API_KEY=你的 key
 AI_BASE_URL=https://api.deepseek.com/v1
 AI_MODEL=deepseek-chat
 AI_PROVIDER_NAME=DeepSeek
+AI_TTS_ENABLED=true
+AI_TTS_BASE_URL=https://api.deepseek.com/v1
+AI_TTS_VOICE=stella
 ```
 
 `AI_BASE_URL` 需包含版本路径。任何兼容 OpenAI Chat Completions 的服务均可，例如：
@@ -70,7 +106,7 @@ AI_PROVIDER_NAME=DeepSeek
 | 通义千问兼容模式 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
 | Ollama | `http://localhost:11434/v1` | `qwen2.5:7b` |
 
-模型模式会要求模型返回严格 JSON 课程设计（标题、副标题、每页标题、引导语、3 条要点、可选公式、讲稿等），校验后再生成 Slidev 文件。生成失败会在首页显示错误，不会伪造成功。**本仓库的自动测试使用本地 mock 模型与离线知识包，未使用真实厂商 Key 实测。**
+模型模式会要求模型返回严格 JSON 课程设计（标题、副标题、每页标题、引导语、3 条要点、可选公式、讲稿等），校验后再生成 Slidev 文件。生成失败会在首页显示错误，不会伪造成功。配置 `AI_TTS_ENABLED=true` 后，agent 或课堂页还可以按页调用 DeepSeek TTS（`stella` 或 `tide`）生成 WAV。**本仓库的自动测试使用本地 mock 模型与离线知识包，未使用真实厂商 Key 实测。**
 
 ## 环境变量
 
@@ -81,6 +117,9 @@ AI_PROVIDER_NAME=DeepSeek
 | `AI_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI 兼容接口地址 |
 | `AI_MODEL` | `deepseek-chat` | 模型 ID |
 | `AI_PROVIDER_NAME` | `DeepSeek` | 旧版设置页显示名称 |
+| `AI_TTS_ENABLED` | 有 API Key 时默认开启 | 是否调用 DeepSeek TTS 生成课堂音频 |
+| `AI_TTS_BASE_URL` | 跟随 `AI_BASE_URL` | DeepSeek TTS 通常为 `https://api.deepseek.com/v1` |
+| `AI_TTS_VOICE` | `stella` | `stella` 女声或 `tide` 男声 |
 | `AI_LECTURE_CHAR_DELAY_MS` | `30` | AI 讲解每个 4 字块的输出延迟，用于调节课堂节奏 |
 | `AI_LECTURE_SLIDE_DELAY_MS` | `900` | 页与页之间的停顿 |
 | `DATA_DIR` | `.data` | 课程记录与运行数据目录 |
@@ -99,6 +138,9 @@ AI_PROVIDER_NAME=DeepSeek
 | `GET` | `/api/ai/lectures/:id` | 课堂状态、当前页、讲解文本、大纲 |
 | `GET` | `/api/ai/lectures/:id/events` | SSE：`{type:'state', state}` 与 `{type:'delta', text}` |
 | `POST` | `/api/ai/lectures/:id/play` | 从头重新播放（若正在播放则保持当前状态） |
+| `GET` | `/api/ai/lectures/:id/audio/:page` | 使用 DeepSeek TTS 合成指定页讲稿，返回 WAV |
+| `GET` | `/api/agent/capabilities` | 给 agent 读取一键开讲协议与 TTS 能力 |
+| `POST` | `/api/agent/teach` | `topic` 或 `prompt` 一次性开课并自动授课 |
 | `GET` | `/generated/:id/` | 现场构建出的 Slidev 课件静态页面 |
 
 请求示例：

@@ -3,6 +3,7 @@ import type { TeachingToolInfo } from '../../shared/types'
 import type { ClassroomService, Presence, SnapshotOptions } from './classroom'
 import { POLLS, SLIDES_META, getPollForSlide } from './course-data'
 import type { CourseRepository } from './course'
+import type { AiLectureService } from './ai-lecture'
 import { AppError } from './errors'
 
 export interface TeachingContext {
@@ -10,6 +11,8 @@ export interface TeachingContext {
   course: CourseRepository
   getPresence: () => Presence
   buildHostSnapshot?: () => ReturnType<ClassroomService['getSnapshot']>
+  aiLectures?: AiLectureService
+  publicUrl?: string
 }
 
 export interface ToolResult {
@@ -38,6 +41,57 @@ const colorSchema = z.enum(['amber', 'coral', 'mint', 'sky', 'ink']).describe('�
 const empty = z.object({})
 
 const tools: TeachingTool[] = [
+  defineTool({
+    name: 'ai_start_lecture',
+    title: '交给 AI 立即开讲',
+    description: '把一个主题直接交给 LumenClass：现场生成 Slidev 课件并自动开始 AI 授课。适合 agent 接到用户请求后调用一次完成开课，不需要讲师工作台或手动翻页。',
+    input: z.object({
+      topic: z.string().min(2).max(80).describe('要讲的主题或用户想学的一句话'),
+      audience: z.string().max(40).optional().describe('面向谁讲，默认零基础学习者'),
+      level: z.string().max(30).optional().describe('难度，默认零基础入门'),
+    }),
+    handler: async (args, ctx) => {
+      if (!ctx.aiLectures)
+        return { ok: false, error: 'AI-only 课堂服务未启用' }
+      const lecture = await ctx.aiLectures.create({
+        topic: args.topic.trim().slice(0, 40),
+        audience: args.audience?.trim() || '对这个世界保持好奇的学习者',
+        level: args.level?.trim() || '零基础入门',
+      })
+      const base = ctx.publicUrl ?? ''
+      return {
+        ok: true,
+        message: `已为「${lecture.title}」生成课件并立即开讲。`,
+        data: {
+          lecture,
+          url: `${base}/lecture/${encodeURIComponent(lecture.id)}`,
+          events: `${base}/api/ai/lectures/${encodeURIComponent(lecture.id)}/events`,
+        },
+      }
+    },
+  }),
+  defineTool({
+    name: 'ai_lecture_status',
+    title: '读取 AI 课堂状态',
+    description: '读取通过 ai_start_lecture 创建的课堂状态、当前页、自动讲解文本和目录。',
+    input: z.object({ lectureId: z.string().min(1).describe('ai_start_lecture 返回的 lecture.id') }),
+    handler: (args, ctx) => {
+      if (!ctx.aiLectures)
+        return { ok: false, error: 'AI-only 课堂服务未启用' }
+      return { ok: true, data: ctx.aiLectures.get(args.lectureId) }
+    },
+  }),
+  defineTool({
+    name: 'ai_replay_lecture',
+    title: '重新开讲 AI 课堂',
+    description: '让指定 AI 课堂从第一页重新自动授课。',
+    input: z.object({ lectureId: z.string().min(1).describe('ai_start_lecture 返回的 lecture.id') }),
+    handler: (args, ctx) => {
+      if (!ctx.aiLectures)
+        return { ok: false, error: 'AI-only 课堂服务未启用' }
+      return { ok: true, message: 'AI 已从第一页重新开讲。', data: ctx.aiLectures.play(args.lectureId) }
+    },
+  }),
   defineTool({
     name: 'classroom_get_state',
     title: '读取课堂状态',
@@ -282,14 +336,17 @@ const tools: TeachingTool[] = [
   }),
 ]
 
-export const TEACHING_TOOLS: readonly TeachingTool[] = tools
+// Keep the legacy classroom tool registry stable for existing MCP clients and
+// tests. Agent-first launch tools live on the dedicated /mcp/agent endpoint.
+export const AI_AGENT_TOOLS: readonly TeachingTool[] = tools.slice(0, 3)
+export const TEACHING_TOOLS: readonly TeachingTool[] = tools.slice(3)
 
 export function getTeachingToolInfos(): TeachingToolInfo[] {
-  return tools.map(t => ({ name: t.name, title: t.title, description: t.description }))
+  return TEACHING_TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description }))
 }
 
 export async function executeTeachingTool(ctx: TeachingContext, name: string, rawArgs: unknown): Promise<ToolResult> {
-  const tool = tools.find(t => t.name === name)
+  const tool = [...AI_AGENT_TOOLS, ...TEACHING_TOOLS].find(t => t.name === name)
   if (!tool)
     return { ok: false, error: `未知工具：${name}` }
   try {
@@ -311,7 +368,7 @@ export async function executeTeachingTool(ctx: TeachingContext, name: string, ra
 
 /** OpenAI Chat Completions compatible function-calling schema. */
 export function buildOpenAiTools(options: { exclude?: string[] } = {}): Array<{ type: 'function'; function: { name: string; description: string; parameters: Record<string, unknown> } }> {
-  return tools.filter(tool => !options.exclude?.includes(tool.name)).map((tool) => {
+  return TEACHING_TOOLS.filter(tool => !options.exclude?.includes(tool.name)).map((tool) => {
     const schema = z.toJSONSchema(tool.input) as Record<string, unknown>
     delete schema.$schema
     return {

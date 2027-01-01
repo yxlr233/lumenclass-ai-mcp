@@ -64,6 +64,7 @@ export interface AiLectureView {
   page: number
   pageCount: number
   status: LectureStatus
+  voiceEnabled: boolean
   narration: string
   narrations: string[]
   error?: string
@@ -380,6 +381,7 @@ export class AiLectureService {
   private readonly storeFile: string
   private readonly deckRoot: string
   private readonly sourceRoot: string
+  private readonly audioRoot: string
   private queue: Promise<unknown> = Promise.resolve()
   private closed = false
   private readonly charDelayMs: number
@@ -389,6 +391,7 @@ export class AiLectureService {
     this.storeFile = path.join(config.dataDir, 'ai-lectures.json')
     this.deckRoot = path.join(config.rootDir, 'dist', 'generated')
     this.sourceRoot = path.join(config.rootDir, 'slides')
+    this.audioRoot = path.join(config.rootDir, 'dist', 'generated', '.audio')
     this.charDelayMs = Math.max(0, Math.min(200, Number(process.env.AI_LECTURE_CHAR_DELAY_MS ?? 30) || 30))
     this.slideDelayMs = Math.max(0, Math.min(5000, Number(process.env.AI_LECTURE_SLIDE_DELAY_MS ?? 900) || 900))
     this.emitter.setMaxListeners(100)
@@ -438,6 +441,7 @@ export class AiLectureService {
       page: lecture.page,
       pageCount: plan.slides.length,
       status: lecture.status,
+      voiceEnabled: Boolean(this.settings.get().apiKey && this.config.aiDefaults.ttsEnabled),
       narration: lecture.narration,
       narrations: lecture.narrations,
       error: lecture.error,
@@ -454,6 +458,36 @@ export class AiLectureService {
 
   get(id: string): AiLectureView {
     return this.view(this.require(id))
+  }
+
+  async synthesize(id: string, page: number): Promise<Buffer> {
+    const lecture = this.require(id)
+    if (!Number.isInteger(page) || page < 1 || page > lecture.plan.slides.length)
+      throw new AppError(`第 ${page} 页不存在`, { status: 404, code: 'SLIDE_NOT_FOUND' })
+    const settings = this.settings.get()
+    const apiKey = settings.apiKey
+    if (!apiKey || !this.config.aiDefaults.ttsEnabled)
+      throw new AppError('尚未启用 DeepSeek TTS，请配置 AI_API_KEY 与 AI_TTS_ENABLED=true', { status: 503, code: 'TTS_NOT_CONFIGURED' })
+    const cached = path.join(this.audioRoot, id, `${page}.wav`)
+    if (existsSync(cached))
+      return readFileSync(cached)
+
+    const response = await fetch(`${this.config.aiDefaults.ttsBaseUrl}/tools/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        text: lecture.plan.slides[page - 1].narration,
+        voice_id: this.config.aiDefaults.ttsVoice,
+        format: 'wav',
+        filter_markdown: true,
+      }),
+    })
+    if (!response.ok)
+      throw new AppError(`DeepSeek TTS 请求失败（${response.status}）`, { status: 502, code: 'TTS_PROVIDER_ERROR' })
+    const audio = Buffer.from(await response.arrayBuffer())
+    mkdirSync(path.dirname(cached), { recursive: true })
+    writeFileSync(cached, audio)
+    return audio
   }
 
   private require(id: string): AiLectureRecord {

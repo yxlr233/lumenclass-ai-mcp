@@ -11,6 +11,8 @@ import {
   Radio,
   RefreshCw,
   Sparkles,
+  Volume2,
+  VolumeX,
   WandSparkles,
 } from 'lucide-react'
 import { apiJson, errorMessage } from '../lib/api'
@@ -32,6 +34,7 @@ export interface AiLectureView {
   page: number
   pageCount: number
   status: 'ready' | 'playing' | 'complete' | 'error'
+  voiceEnabled: boolean
   narration: string
   narrations: string[]
   error?: string
@@ -62,6 +65,8 @@ export default function AiLecture() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [replaying, setReplaying] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
 
   useEffect(() => {
     document.title = 'AI 课堂 · LumenClass'
@@ -109,6 +114,17 @@ export default function AiLecture() {
     if (lecture)
       document.title = `${lecture.title} · AI 课堂`
   }, [lecture])
+
+  useEffect(() => {
+    if (!voiceOn || !lecture || lecture.status !== 'playing' || !lecture.voiceEnabled)
+      return
+    const audio = new Audio(`/api/ai/lectures/${encodeURIComponent(lecture.id)}/audio/${lecture.page}`)
+    audio.play().catch(() => setVoiceError('浏览器拦截了自动播放，请再点一次语音按钮。'))
+    return () => {
+      audio.pause()
+      audio.src = ''
+    }
+  }, [voiceOn, lecture?.id, lecture?.page, lecture?.status, lecture?.voiceEnabled])
 
   const replay = async () => {
     if (!lecture)
@@ -212,6 +228,19 @@ export default function AiLecture() {
                 {playing ? <><Radio size={13} /> 正在授课</> : complete ? <><Check size={13} /> 已讲完</> : lecture.status === 'error' ? '已中断' : '准备中'}
               </span>
             </div>
+
+            {lecture.voiceEnabled && (
+              <button
+                type="button"
+                className="ai-teacher__voice"
+                onClick={() => { setVoiceError(''); setVoiceOn(value => !value) }}
+                title="DeepSeek TTS 语音讲解"
+              >
+                {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                {voiceOn ? 'DeepSeek TTS 已开启' : '开启 DeepSeek TTS'}
+              </button>
+            )}
+            {voiceError && <p className="ai-teacher__voice-error">{voiceError}</p>}
 
             <div className="ai-teacher__slide">
               <span>第 {lecture.page} 页 · {current?.section}</span>

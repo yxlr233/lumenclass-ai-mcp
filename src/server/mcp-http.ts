@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { secretsMatch, type AppConfig } from './config'
-import { createClassroomMcpServer } from './mcp-server'
+import { createAgentMcpServer, createClassroomMcpServer } from './mcp-server'
 import type { McpRegistry } from './mcp-registry'
 import type { TeachingContext } from './tools'
 
@@ -34,6 +34,20 @@ function clientInfoFromBody(body: unknown): { name: string; version?: string } |
 }
 
 export function createMcpPostHandler(ctx: TeachingContext, registry: McpRegistry, config: AppConfig) {
+  return createMcpPostHandlerWithFactory(ctx, registry, config, createClassroomMcpServer, 'http')
+}
+
+export function createAgentMcpPostHandler(ctx: TeachingContext, registry: McpRegistry, config: AppConfig) {
+  return createMcpPostHandlerWithFactory(ctx, registry, config, createAgentMcpServer, 'http-agent')
+}
+
+function createMcpPostHandlerWithFactory(
+  ctx: TeachingContext,
+  registry: McpRegistry,
+  config: AppConfig,
+  factory: (ctx: TeachingContext, registry?: McpRegistry, transport?: string) => ReturnType<typeof createClassroomMcpServer>,
+  transportName: string,
+) {
   return async (req: Request, res: Response): Promise<void> => {
     if (!isAuthorized(req, config)) {
       res.setHeader('WWW-Authenticate', 'Bearer realm="LumenClass MCP"')
@@ -45,7 +59,7 @@ export function createMcpPostHandler(ctx: TeachingContext, registry: McpRegistry
     if (clientInfo)
       registry.recordInitialize({ ...clientInfo, transport: 'http' })
 
-    const server = createClassroomMcpServer(ctx, registry, 'http')
+    const server = factory(ctx, registry, transportName)
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

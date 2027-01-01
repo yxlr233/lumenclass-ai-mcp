@@ -7,6 +7,9 @@ export interface AiDefaults {
   baseUrl: string
   model: string
   apiKey: string
+  ttsEnabled: boolean
+  ttsBaseUrl: string
+  ttsVoice: 'stella' | 'tide'
 }
 
 export interface AppConfig {
@@ -34,6 +37,12 @@ function envValue(env: NodeJS.ProcessEnv, key: string, fallback = ''): string {
 function positiveInt(value: string, fallback: number): number {
   const parsed = Number.parseInt(value, 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+function booleanValue(value: string, fallback: boolean): boolean {
+  if (!value)
+    return fallback
+  return /^(1|true|yes|on)$/i.test(value)
 }
 
 function loadOrCreateRuntimeSecret(dataDir: string, env: NodeJS.ProcessEnv, kind: 'hostKey' | 'mcpToken'): { value: string; generated: boolean } {
@@ -95,6 +104,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       baseUrl: envValue(env, 'AI_BASE_URL', 'https://api.deepseek.com/v1').replace(/\/+$/, ''),
       model: envValue(env, 'AI_MODEL', 'deepseek-chat'),
       apiKey: envValue(env, 'AI_API_KEY'),
+      ttsEnabled: booleanValue(envValue(env, 'AI_TTS_ENABLED'), Boolean(envValue(env, 'AI_API_KEY'))),
+      ttsBaseUrl: envValue(env, 'AI_TTS_BASE_URL', envValue(env, 'AI_BASE_URL', 'https://api.deepseek.com/v1')).replace(/\/+$/, ''),
+      ttsVoice: envValue(env, 'AI_TTS_VOICE', 'stella') === 'tide' ? 'tide' : 'stella',
     },
   }
 }
