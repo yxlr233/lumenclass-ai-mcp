@@ -73,6 +73,22 @@ export default function Landing() {
   const slides = overview?.course.slides ?? []
   const currentPage = overview?.currentPage ?? 1
   const totalSlides = overview?.totalSlides ?? 12
+  const totalMinutes = overview?.course.totalMinutes ?? 45
+  const chapterPalette = ['#ffb224', '#ff6b4a', '#2fb89b', '#7aa5ff', '#e5798a']
+  const chapters = slides.length > 0
+    ? [...new Set(slides.map(s => s.chapter))].map((chapter, index) => {
+        const items = slides.filter(s => s.chapter === chapter)
+        const first = items[0]?.index ?? 1
+        const last = items[items.length - 1]?.index ?? first
+        return {
+          name: chapter.replace(/^\d+\s*/, ''),
+          range: `${String(first).padStart(2, '0')}–${String(last).padStart(2, '0')}`,
+          label: items.map(s => s.title).join(' · '),
+          accent: chapterPalette[index % chapterPalette.length],
+          chapter,
+        }
+      })
+    : FALLBACK_CHAPTERS
   const statusText = offline
     ? '服务连接中…'
     : live
@@ -164,7 +180,7 @@ export default function Landing() {
                 <span className="hero__stat-label"><Plug size={14} /> 个 MCP 教学工具</span>
               </div>
               <div>
-                <span className="hero__stat-num">45<small> min</small></span>
+                <span className="hero__stat-num">{totalMinutes}<small> min</small></span>
                 <span className="hero__stat-label"><Clock size={14} /> 完整体验</span>
               </div>
             </div>
@@ -182,15 +198,15 @@ export default function Landing() {
               <div className="hero-stage__screen">
                 <img
                   src="/hero-deck.png"
-                  alt="《从 Token 到 Agent》Slidev 课件封面"
+                  alt={`${overview?.course.title ?? 'LumenClass'} Slidev 课件`}
                   onError={(event) => { event.currentTarget.style.display = 'none' }}
                 />
                 <div className="hero-stage__fallback">
-                  <span>AI 素养通识课 · 第 03 讲</span>
-                  <strong>从 Token<br />到 Agent</strong>
-                  <em>大模型如何思考，又如何行动</em>
+                  <span>{overview?.course.eyebrow ?? 'AI 素养通识课 · 第 03 讲'}</span>
+                  <strong>{overview?.course.id === 'ai-literacy-03' || !overview ? <>从 Token<br />到 Agent</> : overview.course.title}</strong>
+                  <em>{overview?.course.subtitle ?? '大模型如何思考，又如何行动'}</em>
                 </div>
-                <div className="hero-stage__annotation"><Highlighter size={15} /> 概率分布</div>
+                <div className="hero-stage__annotation"><Highlighter size={15} /> 重点已圈出</div>
               </div>
               <div className="hero-stage__foot">
                 <span><Radio size={14} /> 第 {currentPage} / {totalSlides} 页</span>
@@ -202,7 +218,7 @@ export default function Landing() {
               <div className="hero-float__icon"><Sparkles size={17} /></div>
               <div>
                 <div className="hero-float__label">AI 助教 <span>正在讲解</span></div>
-                <p>“翻到第 4 页，我把概率分布圈出来了。”</p>
+                <p>“翻到第 4 页，我把这一页的重点圈出来了。”</p>
               </div>
             </div>
             <div className="hero-float hero-float--poll">
@@ -323,12 +339,12 @@ export default function Landing() {
         <section className="landing-section course-section" id="course">
           <div className="course-panel">
             <div className="course-panel__intro">
-              <div className="eyebrow eyebrow--light">THE LESSON · 45 MINUTES</div>
+              <div className="eyebrow eyebrow--light">THE LESSON · {totalMinutes} MINUTES</div>
               <h2>今天这堂课，<br /><span>不讲黑话。</span></h2>
-              <p>从一句话被拆成 Token 开始，一路走到会调用工具的 Agent。每个概念都配一张图、一个比喻和一次现场实验。</p>
+              <p>{overview?.course.description ?? '从一句话被拆成 Token 开始，一路走到会调用工具的 Agent。每个概念都配一张图、一个比喻和一次现场实验。'}</p>
               <div className="course-panel__meta">
                 <span><BookOpen size={15} /> {slides.length || 12} 页 Slidev</span>
-                <span><Clock size={15} /> 45 分钟</span>
+                <span><Clock size={15} /> {totalMinutes} 分钟</span>
                 <span><Sparkles size={15} /> 3 次随堂互动</span>
               </div>
               <div className="course-panel__badge">
@@ -344,7 +360,7 @@ export default function Landing() {
               </div>
             </div>
             <div className="course-panel__chapters">
-              {FALLBACK_CHAPTERS.map((chapter, index) => {
+              {chapters.map((chapter, index) => {
                 const chapterSlides = slides.filter(s => s.chapter === chapter.chapter)
                 const isCurrent = live && chapterSlides.some(s => s.index === currentPage)
                 return (

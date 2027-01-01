@@ -18,6 +18,7 @@ export interface AppConfig {
   hostKey: string
   mcpToken: string
   roomId: string
+  courseId: 'ai-literacy' | 'set-theory'
   deckUrl: string
   builtWebDir: string
   builtDeckDir: string
@@ -63,8 +64,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   mkdirSync(dataDir, { recursive: true })
 
   const port = positiveInt(envValue(env, 'PORT'), 8787)
+  const courseId = resolveCourseKeyFromEnv(envValue(env, 'COURSE_ID'))
   const builtWebDir = path.join(rootDir, 'dist', 'web')
-  const builtDeckDir = path.join(rootDir, 'dist', 'deck')
+  const builtDeckDir = path.join(rootDir, 'dist', courseId === 'set-theory' ? 'deck-set-theory' : 'deck')
   const host = loadOrCreateRuntimeSecret(dataDir, env, 'hostKey')
   const mcp = loadOrCreateRuntimeSecret(dataDir, env, 'mcpToken')
   const generatedSecrets: string[] = []
@@ -82,6 +84,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     hostKey: host.value,
     mcpToken: mcp.value,
     roomId: envValue(env, 'ROOM_ID', 'lumen-101').toLowerCase(),
+    courseId,
     deckUrl: envValue(env, 'SLIDEV_URL', 'http://127.0.0.1:3030').replace(/\/+$/, ''),
     builtWebDir,
     builtDeckDir,
@@ -94,6 +97,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       apiKey: envValue(env, 'AI_API_KEY'),
     },
   }
+}
+
+function resolveCourseKeyFromEnv(value: string): 'ai-literacy' | 'set-theory' {
+  const key = value.trim().toLowerCase()
+  return key === 'set-theory' || key === 'set-theory-01' ? 'set-theory' : 'ai-literacy'
 }
 
 export function secretsMatch(provided: string | undefined | null, expected: string): boolean {

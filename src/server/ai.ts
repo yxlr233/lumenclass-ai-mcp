@@ -3,7 +3,7 @@ import type { AiMessage, Narration } from '../../shared/types'
 import type { EffectiveAiSettings, AiSettingsStore } from './ai-settings'
 import type { ClassroomService } from './classroom'
 import type { AppConfig } from './config'
-import { POLLS, SLIDES_META, getPollForSlide, type SlideTeachingMeta } from './course-data'
+import { COURSE_META, POLLS, SLIDES_META, getPollForSlide, type SlideTeachingMeta } from './course-data'
 import type { CourseRepository } from './course'
 import { AppError } from './errors'
 import type { ClassroomHub } from './hub'
@@ -120,7 +120,7 @@ function findBestSlide(text: string): { page: number; score: number } | null {
   let best: { page: number; score: number } | null = null
   for (const meta of SLIDES_META) {
     let score = 0
-    const keywords = [...(TOPIC_KEYWORDS[meta.index] ?? []), meta.title.toLowerCase()]
+    const keywords = [...(TOPIC_KEYWORDS[meta.index] ?? []), ...(meta.keywords ?? []), meta.title.toLowerCase()]
     for (const keyword of keywords) {
       if (keyword.length >= 2 && lower.includes(keyword))
         score += keyword.length >= 3 ? 2 : 1
@@ -461,7 +461,7 @@ export class AiOrchestrator {
     }
 
     if (SUMMARY_RE.test(trimmed)) {
-      reply = '这节《从 Token 到 Agent》可以浓缩成四句话：\n\n1. 语言先被切成 Token，再变成模型可以计算的数字。\n2. 模型根据上下文预测下一个 Token，注意力帮它决定“此刻该看谁”。\n3. 预训练、微调与对齐，让预测变成有用的回答。\n4. Agent 把回答接上工具与反馈循环，MCP 让连接变得标准；护栏让能力始终可控。\n\n如果只记一句：AI 的每次回答，都是受上下文约束的预测；而 Agent 把预测变成了行动。'
+      reply = COURSE_META.demoSummary ?? `这节《${COURSE_META.title}》可以收成三句话：先看对象是什么，再看对象之间有什么关系，最后用运算或结构把它们连起来。`
       yield* this.streamNarration(reply, 'demo', toolsUsed, settings)
       return
     }
@@ -609,7 +609,7 @@ export class AiOrchestrator {
       return
     }
 
-    reply = '我现在运行在本地导学模式，最擅长围绕这 12 页课件讲解、翻页、标注、发起投票和回答学员问题。你可以试试“解释这一页”“把重点圈出来”“翻到第 8 页”或“总结全课”。如果想要自由问答，请在 MCP 集成中心配置任意兼容的 AI 模型。'
+    reply = `我现在运行在本地导学模式，最擅长围绕这 ${SLIDES_META.length} 页《${COURSE_META.title}》讲解、翻页、标注、发起投票和回答学员问题。你可以试试“解释这一页”“把重点圈出来”“翻到第 ${Math.min(8, SLIDES_META.length)} 页”或“总结全课”。如果想要自由问答，请在 MCP 集成中心配置任意兼容的 AI 模型。`
     yield* this.streamNarration(reply, 'demo', toolsUsed, settings)
   }
 
@@ -690,7 +690,7 @@ export class AiOrchestrator {
       '6. 有学员待回答问题时，优先回应；讲清楚后可调用 classroom_mark_question 标记为 answered。',
       '7. 如果讲师只是闲聊或问与课程无关的问题，可以友好简洁地回答；不要编造课件里没有的内容。',
       '',
-      `课程：${'从 Token 到 Agent'} · 大模型如何思考，又如何行动（共 ${SLIDES_META.length} 页）`,
+      `课程：${COURSE_META.title} · ${COURSE_META.subtitle}（共 ${SLIDES_META.length} 页）`,
       '课程目录：',
       getCoursePromptContext(),
       '',

@@ -8,10 +8,16 @@ const props = withDefaults(defineProps<{
   section?: string
   tone?: 'light' | 'dark'
   mainClass?: string
+  brandLabel?: string
+  courseTitle?: string
+  courseSubtitle?: string
 }>(), {
   section: '',
   tone: 'light',
   mainClass: '',
+  brandLabel: 'AI 素养通识课',
+  courseTitle: '从 Token 到 Agent',
+  courseSubtitle: '大模型如何思考，又如何行动',
 })
 
 const nav = useNav()
@@ -36,7 +42,7 @@ const totalLabel = computed(() => String(total.value).padStart(2, '0'))
         <LumenMark class="lc-brand__mark" />
         <span class="lc-brand__word">LUMENCLASS</span>
         <span class="lc-brand__rule" aria-hidden="true" />
-        <span class="lc-brand__cn">AI 素养通识课</span>
+        <span class="lc-brand__cn">{{ brandLabel }}</span>
       </div>
       <div v-if="section" class="lc-section">
         <span class="lc-section__dot" aria-hidden="true" />{{ section }}
@@ -49,9 +55,9 @@ const totalLabel = computed(() => String(total.value).padStart(2, '0'))
 
     <footer class="lc-foot">
       <div class="lc-foot__title">
-        <span class="lc-foot__course">从 Token 到 Agent</span>
+        <span class="lc-foot__course">{{ courseTitle }}</span>
         <span class="lc-foot__sep" aria-hidden="true" />
-        <span class="lc-foot__sub">大模型如何思考，又如何行动</span>
+        <span class="lc-foot__sub">{{ courseSubtitle }}</span>
       </div>
       <div class="lc-foot__right">
         <div class="lc-ticks" aria-hidden="true">

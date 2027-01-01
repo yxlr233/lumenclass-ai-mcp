@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { CourseInfo, CourseOutlineItem, SlideDetail } from '../../shared/types'
-import { COURSE_META, POLLS, SLIDES_META } from './course-data'
+import { COURSE_META, POLLS, SLIDES_META, resolveCourseKey } from './course-data'
 
 export interface ParsedDeckSlide {
   index: number
@@ -126,7 +126,8 @@ export function parseDeck(source: string): { headmatter: Record<string, string>;
 }
 
 export function getSlidesPath(root = process.cwd()): string {
-  return path.resolve(root, process.env.SLIDES_FILE || 'slides/slides.md')
+  const fallback = resolveCourseKey() === 'set-theory' ? 'slides/set-theory.md' : 'slides/slides.md'
+  return path.resolve(root, process.env.SLIDES_FILE || fallback)
 }
 
 export function readDeck(root = process.cwd()): { headmatter: Record<string, string>; slides: ParsedDeckSlide[] } {

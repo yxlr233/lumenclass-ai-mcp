@@ -12,6 +12,7 @@
 - **内置 AI 助教**：兼容 OpenAI Chat Completions 的模型可调用 12 个教学工具并流式讲解；未配置 API Key 时自动使用**本地导学模式**，离线也能演示翻页、讲解、标注、投票、出题和答疑。
 - **MCP 集成**：Streamable HTTP 端点 `/mcp` 与 `dist/mcp-stdio.mjs` 本地桥接，支持 Claude Desktop、Cursor、Cline、Cherry Studio 等客户端。`/integrations` 集成中心提供端点、令牌、配置片段、工具列表和最近调用记录。
 - **同一课堂状态**：REST、WebSocket、内置 AI 和外部 MCP 都走同一个 `ClassroomService`，任一侧操作都会立即推送到所有在线端。
+- **多课程**：内置《从 Token 到 Agent》（AI 素养）与《集合论入门》（数学通识）两门完整课程，各自拥有独立 Slidev 课件、讲师备注、随堂投票和离线讲解内容。
 
 ## 界面入口
 
@@ -113,6 +114,7 @@ pnpm start
 | `WEB_ORIGIN` | `http://localhost:5173` | 开发模式前端来源，仅用于终端展示 |
 | `PUBLIC_URL` | `http://localhost:<PORT>` | 对外访问地址；用于生成集成中心里的 MCP URL |
 | `ROOM_ID` | `lumen-101` | 课堂码，自动小写 |
+| `COURSE_ID` | `ai-literacy` | 当前课程：`ai-literacy` 或 `set-theory`；构建与运行使用同一个值 |
 | `HOST_KEY` | 自动生成 | 讲师与 host 课件使用的密钥；缺失时生成并保存到 `.data/runtime-secrets.json` |
 | `MCP_TOKEN` | 自动生成 | 访问 `/mcp` 与集成中心查看配置所需令牌；缺失时自动生成 |
 | `SLIDEV_URL` | `http://127.0.0.1:3030` | 开发模式 Vite 代理的 Slidev 地址 |
@@ -136,6 +138,34 @@ pnpm start
 | 其他 | 任意 OpenAI Chat Completions 兼容地址 | 按服务商填写 |
 
 模型模式需要上游支持流式 `tools` / `tool_calls`。配置错误或上游失败时，工作台展示错误，不会静默假装成功；离线导学模式完全不访问外网。
+
+### 内置课程与切换
+
+| `COURSE_ID` | 课程 | 页数 | 课件源文件 | 构建目录 |
+| --- | --- | --- | --- | --- |
+| `ai-literacy`（默认） | 《从 Token 到 Agent》 | 12 | `slides/slides.md` | `dist/deck` |
+| `set-theory` | 《集合论入门》 | 10 | `slides/set-theory.md` | `dist/deck-set-theory` |
+
+切换课程时，先设置环境变量再构建与启动。PowerShell 示例：
+
+```powershell
+$env:COURSE_ID = 'set-theory'
+$env:ROOM_ID = 'set-101'
+$env:PORT = '8788'
+pnpm build
+pnpm start
+```
+
+也可以把 `COURSE_ID`、`ROOM_ID`、`PORT` 写入 `.env` 后执行 `pnpm build && pnpm start`。`scripts/build-deck.mjs` 会读取 `.env` 与当前 shell 中的 `COURSE_ID`，构建对应课件并清理旧产物；服务端根据同一变量选择课程数据、课件目录与 AI 讲解内容。
+
+两门课程可同时在两个端口运行：分别使用不同的 `PORT`、`ROOM_ID` 与 `DATA_DIR` 启动即可（例如课程默认 8787，集合论 8788）。`COURSE_ID` 不属于前端运行期切换开关；切换后必须重启后端、重新构建对应课件，页面再刷新。默认 `ROOM_ID` 不会自动跟随 `COURSE_ID` 改变，建议像上例一样显式设置课堂码，学员端访问 `/live?room=<课堂码>`。
+
+当前 `set-theory` 课程包含：
+
+- 从集合、属于与子集，到并/交/补/差与德摩根定律；
+- 笛卡尔积、关系、函数，以及用双射比较无穷集合（可数与不可数）；
+- 3 个随堂投票：幂集元素个数、补集计算、课后自评；
+- 离线 AI 助教支持的“解释这一页”“把重点圈出来”“出随堂题”“发布答案”“总结全课”和学员提问匹配。
 
 ## MCP 接入
 
