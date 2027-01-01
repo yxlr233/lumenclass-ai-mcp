@@ -8,4 +8,6 @@ test-results/
 *.log
 slides/.slidev/
 slides/generated-*.md
+tests/screenshots/ai-*.png
+tests/screenshots/e2e-ai-*.png
 .DS_Store

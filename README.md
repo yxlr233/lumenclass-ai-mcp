@@ -145,7 +145,7 @@ pnpm test:e2e
 - `pnpm build`：构建 AI 课堂前端与 stdio 桥接；不预先构建固定课程。
 - `pnpm test:e2e`：启动独立随机端口实例，用本机 Edge 走通「输入主题 → 现场生成 Slidev → 自动授课到结课 → 重新讲一遍」并截图到 `tests/screenshots/`。需要本机 Microsoft Edge、已构建 `dist/web`；缺少时打印 SKIP。
 
-本次交付的验收截图见 `tests/screenshots/ai-only-home.png`、`ai-class-live.png`、`ai-class-generated-live.png` 与 `e2e-ai-*.png`。
+运行 `pnpm test:e2e` 与本地演示时，验收截图会生成在 `tests/screenshots/`（`ai-*.png`、`e2e-ai-*.png`）。这些截图不纳入 Git。
 
 ## 与旧版的关系
 
